@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrescitaBimbo v5</title>
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiQ3Jlc2NpdGFCaW1ibyIsInNob3J0X25hbWUiOiJDcmVzY2l0YUJpbWJvIiwiZGVzY3JpcHRpb24iOiJUcmFjY2FtZW50byBjcmVzY2l0YSBlaCBzYWx1dGUgZGVsIGJpbWJvIiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiNmZmZmZmYiLCJ0aGVtZV9jb2xvciI6IiM0N2E5ZjEiLCJpY29ucyI6W3sic3JjIjoiZGF0YTppbWFnZS9zdmcreG1sLDxzdmcgeG1sbnM9J2h0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnJyB2aWV3Qm94PScwIDAgNTEyIDUxMSc+PHJlY3Qgd2lkdGg9JzUxMicgaGVpZ2h0PSc1MTInIHJ4PSc4MCcgZmlsbD0nJzQ3YTlmMScvPjx0ZXh0IHg9JzI1NicgeT0nMzIwJyBmb250LXNpemU9JzI4MCcgdGV4dC1hbmNob3I9J21pZGRsZScgZmlsbD0nd2hpdGUnP0E8L3RleHQ+PC9zdmc+Iiwic2l6ZXMiOiI1MTJ4NTEyIiwidHlwZSI6ImltYWdlL3N2Zyt4bWwifV19">
+    <meta name="theme-color" content="#47a9f1">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <style>
+        *{box-sizing:border-box;font-family:Arial,sans-serif;}
+        body{margin:0;padding:16px;background:#f7fbff;color:#222;max-width:800px;margin-inline:auto;padding-bottom:220px;}
+        h1,h2{color:#2b7bc2;}
+        .card{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px #00000014;margin-bottom:16px;}
+        input,select,textarea{width:100%;padding:10px;margin:8px 0;border:1px solid #ced4da;border-radius:8px;font-size:16px;}
+        button{background:#47a9f1;color:white;border:none;padding:12px 16px;border-radius:8px;font-size:16px;cursor:pointer;margin:6px 4px;}
+        button:hover{background:#2b7bc2;}
+        .btnred{background:#e74c3c;}
+        .btngreen{background:#27ae60;}
+        .btnorange{background:#ff9800;}
+        .episodio{padding:12px;border-left:4px solid #47a9f1;background:#f4faff;border-radius:8px;margin:10px 0;}
+        .promemoria{padding:12px;border-left:4px solid #ff9800;background:#fff7e8;border-radius:8px;margin:10px 0;}
+        .vaccinoEffettuato{padding:12px;border-left:4px solid #27ae60;background:#ecf9f1;border-radius:8px;margin:10px 0;}
+        .alertScadenza{padding:14px;background:#ffe6e6;border:2px solid red;border-radius:10px;margin:12px 0;}
+        .calendario-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;}
+        .giorno{padding:8px;text-align:center;border-radius:6px;font-size:13px;cursor:pointer;}
+        .giorno.vuoto{background:#eee;cursor:default;}
+        .giorno.episodio{background:#ffd76e;font-weight:bold;}
+        .giorno.appuntamento{background:#90EE90;font-weight:bold;}
+        .giorno.entrambe{background:#ff85a2;font-weight:bold;}
+        .giorno.selezionato{background:#ff9800 !important;color:white;}
+        .età{font-size:18px;font-weight:bold;color:#1f64a3;}
+        .chartWrap{width:100%;height:320px;padding:10px;}
+        .panelBottom{position:fixed;left:0;right:0;bottom:0;background:white;max-height:240px;overflow-y:auto;padding:14px;border-top:solid 3px #47a9f1;box-shadow:0 -3px 12px #00000022;display:none;z-index:99;}
+        .navCalendario{display:flex;justify-content:space-between;align-items:center;margin:8px 0;}
+        .popupAlert{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;z-index:999;align-items:center;justify-content:center;padding:20px;}
+        .popupAlert > div{background:white;padding:20px;border-radius:16px;max-width:600px;max-height:70vh;overflow-y:auto;}
+        @media print{
+            body{background:white;padding:0;max-width:none;}
+            .card{box-shadow:none;border:none;}
+            button,.panelBottom,.navCalendario,.popupAlert,.alertScadenza{display:none !important;}
+        }
+    </style>
+</head>
+<body>
+
+    <div class="popupAlert" id="popupAvvisoScadenze">
+        <div>
+            <h2>⚠️ ATTENZIONE! APPUNTAMENTI IMMINENTI NEI PROSSIMI 14 GIORNI!</h2>
+            <div id="contenutoPopupAvviso"></div>
+            <button onclick="chiudiPopupAvviso()">✅ Ho preso visione</button>
+        </div>
+    </div>
+
+    <h1>👶 CrescitaBimbo v5</h1>
+
+    <div id="quadranteAlertScadenze"></div>
+
+    <div class="card">
+        <h2>📋 Dati anagrafici</h2>
+        <input type="text" id="nomeBimbo" placeholder="Nome del bambino/a">
+        <input type="date" id="dataNascita">
+        <div class="età">Età: <span id="etaCalcolata">-</span></div>
+        <input type="text" id="luogoNascita" placeholder="Dove è nato">
+        <input type="text" id="codiceFiscale" placeholder="Codice fiscale">
+        <button onclick="salvaDatiAnagrafici()">💾 Salva dati anagrafici</button>
+    </div>
+
+    <div class="card">
+        <h2>📏 Nuova misurazione pediatra</h2>
+        <input type="date" id="dataMisurazione">
+        <input type="number" step="0.1" id="misuraAltezza" placeholder="Altezza (cm)">
+        <input type="number" step="0.1" id="misuraPeso" placeholder="Peso (kg)">
+        <button onclick="aggiungiMisurazione()">➕ Aggiungi misurazione</button>
+        <div id="elencoMisurazioni"></div>
+    </div>
+
+    <div class="card">
+        <h2>📈 Grafici crescita</h2>
+        <div class="chartWrap"><canvas id="chartAltezza"></canvas></div>
+        <div class="chartWrap"><canvas id="chartPeso"></canvas></div>
+        <p style="color:#999;font-size:14px;">⚠️ Solo diario personale, non sostituisce la valutazione pediatrica!</p>
+    </div>
+
+    <div class="card">
+        <h2>🩺 Nuovo episodio / disturbo / malattia</h2>
+        <input type="date" id="dataEpisodio">
+        <input type="time" id="oraEpisodio">
+        <textarea id="descrizioneEpisodio" placeholder="Descrizione: febbre, otite, disturbo..."></textarea>
+        <textarea id="farmacoSomministrato" placeholder="Farmaco, dosaggio e note (Tachipirina, prescrizione pediatra...)"></textarea>
+        <button onclick="aggiungiEpisodio()">➕ Aggiungi episodio</button>
+    </div>
+
+    <div class="card">
+        <h2>📅 PROSSIMI APPUNTAMENTI (Visite / Vaccinazioni DA FARE)</h2>
+        <input type="date" id="dataPromemoria">
+        <input type="time" id="oraPromemoria">
+        <select id="tipoPromemoria">
+            <option value="pediatra">Visita pediatra</option>
+            <option value="vaccinazione">Vaccinazione DA EFFETTUARE</option>
+            <option value="altro">Altro appuntamento medico</option>
+        </select>
+        <textarea id="notePromemoria" placeholder="Note: nome vaccino, domande da fare al pediatra..."></textarea>
+        <button onclick="aggiungiPromemoria()">➕ Aggiungi promemoria</button>
+        <div id="elencoPromemoria"></div>
+    </div>
+
+    <div class="card">
+        <h2>💉 VACCINI GIÀ EFFETTUATI (storico)</h2>
+        <input type="date" id="dataVaccinoFatto">
+        <input type="text" id="nomeVaccinoFatto" placeholder="Nome completo vaccino">
+        <textarea id="noteReazioneVaccino" placeholder="Eventuali reazioni dopo vaccino, note pediatra"></textarea>
+        <button onclick="aggiungiVaccinoEffettuato()">✅ Aggiungi vaccino completato</button>
+        <div id="elencoVacciniEffettuati"></div>
+    </div>
+
+    <div class="card">
+        <h2>📅 Calendario (naviga tra i mesi!)</h2>
+        <div class="navCalendario">
+            <button onclick="mesePrecedente()">◀ Mese precedente</button>
+            <span id="meseAnno"></span>
+            <button onclick="meseSuccessivo()">Mese successivo ▶</button>
+        </div>
+        <div class="calendario-grid" id="calendarioContainer"></div>
+        <p>🟡 = Episodio sanitario | 🟢 = Appuntamento medico | 🔴 = Entrambi</p>
+    </div>
+
+    <div class="card">
+        <h2>🖨️ Stampa diario sanitario per il pediatra</h2>
+        <button class="btngreen" onclick="window.print()">🖨️ STAMPA DIARIO SANITARIO</button>
+    </div>
+
+    <div class="card">
+        <h2>📜 Elenco episodi (dal più recente)</h2>
+        <div id="listaEpisodi"></div>
+    </div>
+
+    <div class="card">
+        <h2>💾 Backup & Ripristino</h2>
+        <button onclick="esportaBackup()">📤 Esporta backup (.json)</button>
+        <input type="file" id="fileImport" accept=".json" onchange="importaBackup(event)">
+        <p>⚠️ L'importazione sovrascriverà tutti i dati attuali!</p>
+    </div>
+
+    <div class="panelBottom" id="panelGiornoSelezionato">
+        <h3>📆 Dati del giorno: <span id="dataSelezionataTesto"></span></h3>
+        <div id="contenutoPanel"></div>
+        <button onclick="chiudiPanel()">❌ Chiudi pannello</button>
+    </div>
+
+<script>
+let database = {
+    datiAnagrafici:{
+        nome:"",
+        dataNascita:"",
+        luogoNascita:"",
+        codiceFiscale:""
+    },
+    misurazioni:[],
+    episodi:[],
+    promemoria:[],
+    vacciniEffettuati:[]
+};
+
+let chartAltezza, chartPeso;
+let dataGiornoSelezionato = null;
+let dataCalendario = new Date();
+
+function caricaDaLocalStorage(){
+    const salvataggio = localStorage.getItem("crescitaBimboDB");
+    if(salvataggio) database = JSON.parse(salvataggio);
+    riempiCampi();
+    calcolaEta();
+    renderMisurazioni();
+    renderGrafici();
+    renderEpisodi();
+    renderPromemoria();
+    renderVacciniEffettuati();
+    renderCalendario();
+    controllaScadenzeProssime();
+}
+
+function salvaDB(){
+    localStorage.setItem("crescitaBimboDB", JSON.stringify(database));
+}
+
+function riempiCampi(){
+    document.getElementById("nomeBimbo").value = database.datiAnagrafici.nome;
+    document.getElementById("dataNascita").value = database.datiAnagrafici.dataNascita;
+    document.getElementById("luogoNascita").value = database.datiAnagrafici.luogoNascita;
+    document.getElementById("codiceFiscale").value = database.datiAnagrafici.codiceFiscale;
+}
+
+function salvaDatiAnagrafici(){
+    database.datiAnagrafici.nome = document.getElementById("nomeBimbo").value.trim();
+    database.datiAnagrafici.dataNascita = document.getElementById("dataNascita").value;
+    database.datiAnagrafici.luogoNascita = document.getElementById("luogoNascita").value.trim();
+    database.datiAnagrafici.codiceFiscale = document.getElementById("codiceFiscale").value.trim();
+    salvaDB();
+    calcolaEta();
+    alert("✅ Dati anagrafici salvati!");
+}
+
+function calcolaEta(){
+    const dataNascita = new Date(database.datiAnagrafici.dataNascita);
+    if(isNaN(dataNascita.getTime())){
+        document.getElementById("etaCalcolata").innerText = "Inserisci data nascita";
+        return;
+    }
+    const oggi = new Date();
+    let anni = oggi.getFullYear() - dataNascita.getFullYear();
+    let mesi = oggi.getMonth() - dataNascita.getMonth();
+    let giorni = oggi.getDate() - dataNascita.getDate();
+    if(giorni < 0){mesi--; giorni += new Date(oggi.getFullYear(), oggi.getMonth(),0).getDate();}
+    if(mesi < 0){anni--; mesi +=12;}
+    document.getElementById("etaCalcolata").innerText = `${anni} anni, ${mesi} mesi, ${giorni} giorni`;
+}
+
+function aggiungiMisurazione(){
+    const nuovaMisura = {
+        id: Date.now(),
+        dataMisura: document.getElementById("dataMisurazione").value,
+        altezza: parseFloat(document.getElementById("misuraAltezza").value),
+        peso: parseFloat(document.getElementById("misuraPeso").value)
+    };
+    if(!nuovaMisura.dataMisura || (!nuovaMisura.altezza && !nuovaMisura.peso)){
+        alert("⚠️ Inserisci la data e almeno altezza oppure peso!");
+        return;
+    }
+    database.misurazioni.push(nuovaMisura);
+    salvaDB();
+    renderMisurazioni();
+    renderGrafici();
+    document.getElementById("dataMisurazione").value = "";
+    document.getElementById("misuraAltezza").value = "";
+    document.getElementById("misuraPeso").value = "";
+    alert("✅ Misurazione salvata!");
+}
+
+function cancellaMisurazione(id){
+    if(confirm("Eliminare questa misurazione?")){
+        database.misurazioni = database.misurazioni.filter(m=>m.id !== id);
+        salvaDB();
+        renderMisurazioni();
+        renderGrafici();
+    }
+}
+
+function renderMisurazioni(){
+    const container = document.getElementById("elencoMisurazioni");
+    database.misurazioni.sort((a,b)=> new Date(b.dataMisura) - new Date(a.dataMisura));
+    container.innerHTML = "<h4>Ultima misurazione: " + (database.misurazioni[0] ? `Altezza: ${database.misurazioni[0].altezza || "-"} cm | Peso: ${database.misurazioni[0].peso || "-"} kg` : "Nessuna misurazione") + "</h4>";
+    database.misurazioni.forEach(m=>{
+        container.innerHTML += `<div style="padding:8px;border-bottom:1px solid #eee;">📅 ${m.dataMisura} | 📏 ${m.altezza || "-"} cm | ⚖️ ${m.peso || "-"} kg <button class="btnred" style="padding:5px 8px;font-size:12px;" onclick="cancellaMisurazione(${m.id})">X</button></div>`;
+    })
+}
+
+function renderGrafici(){
+    const datiOrdinati = [...database.misurazioni].sort((a,b)=> new Date(a.dataMisura) - new Date(b.dataMisura));
+    const etichette = datiOrdinati.map(item=>item.dataMisura);
+    const arrayAltezza = datiOrdinati.map(item=>item.altezza);
+    const arrayPeso = datiOrdinati.map(item=>item.peso);
+
+    if(chartAltezza) chartAltezza.destroy();
+    if(chartPeso) chartPeso.destroy();
+
+    chartAltezza = new Chart(document.getElementById("chartAltezza"),{
+        type:'line',
+        data:{
+            labels:etichette,
+            datasets:[{label:"Altezza (cm)",data:arrayAltezza,borderColor:"#2b7bc2",backgroundColor:"rgba(43,123,194,0.2)",fill:true,tension:0.3}]
+        },
+        options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:false}}}
+    });
+
+    chartPeso = new Chart(document.getElementById("chartPeso"),{
+        type:'line',
+        data:{
+            labels:etichette,
+            datasets:[{label:"Peso (kg)",data:arrayPeso,borderColor:"#27ae60",backgroundColor:"rgba(39,174,96,0.2)",fill:true,tension:0.3}]
+        },
+        options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:false}}}
+    });
+}
+
+function aggiungiEpisodio(){
+    const nuovoEpisodio = {
+        id: Date.now(),
+
+  
