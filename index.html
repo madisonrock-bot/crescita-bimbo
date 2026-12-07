@@ -54,16 +54,22 @@
     </div>
 
     <h1>👶 CrescitaBimbo v5</h1>
-
+    <div class="alertScadenza">⚠️ Solo diario personale! Il codice fiscale calcolato è solo indicativo, NON sostituisce il documento ufficiale dell'Agenzia delle Entrate!</div>
     <div id="quadranteAlertScadenze"></div>
 
     <div class="card">
         <h2>📋 Dati anagrafici</h2>
-        <input type="text" id="nomeBimbo" placeholder="Nome del bambino/a">
+        <input type="text" id="nomeBimbo" placeholder="Nome">
+        <input type="text" id="cognomeBimbo" placeholder="Cognome">
         <input type="date" id="dataNascita">
-        <div class="età">Età: <span id="etaCalcolata">-</span></div>
-        <input type="text" id="luogoNascita" placeholder="Dove è nato">
+        <select id="sessoBimbo">
+            <option value="M">Maschio</option>
+            <option value="F">Femmina</option>
+        </select>
+        <input type="text" id="comuneNascita" placeholder="Comune di nascita">
+        <button onclick="calcolaCodiceFiscaleIndicativo()">🧮 Calcola CF indicativo</button>
         <input type="text" id="codiceFiscale" placeholder="Codice fiscale">
+        <div class="età">Età: <span id="etaCalcolata">-</span></div>
         <button onclick="salvaDatiAnagrafici()">💾 Salva dati anagrafici</button>
     </div>
 
@@ -87,8 +93,8 @@
         <h2>🩺 Nuovo episodio / disturbo / malattia</h2>
         <input type="date" id="dataEpisodio">
         <input type="time" id="oraEpisodio">
-        <textarea id="descrizioneEpisodio" placeholder="Descrizione: febbre, otite, disturbo..."></textarea>
-        <textarea id="farmacoSomministrato" placeholder="Farmaco, dosaggio e note (Tachipirina, prescrizione pediatra...)"></textarea>
+        <textarea id="descrizioneEpisodio" placeholder="Descrizione, sintomi..."></textarea>
+        <textarea id="farmacoSomministrato" placeholder="Farmaco, dosaggio e note"></textarea>
         <button onclick="aggiungiEpisodio()">➕ Aggiungi episodio</button>
     </div>
 
@@ -153,8 +159,10 @@
 let database = {
     datiAnagrafici:{
         nome:"",
+        cognome:"",
         dataNascita:"",
-        luogoNascita:"",
+        sesso:"M",
+        comuneNascita:"",
         codiceFiscale:""
     },
     misurazioni:[],
@@ -187,15 +195,19 @@ function salvaDB(){
 
 function riempiCampi(){
     document.getElementById("nomeBimbo").value = database.datiAnagrafici.nome;
+    document.getElementById("cognomeBimbo").value = database.datiAnagrafici.cognome;
     document.getElementById("dataNascita").value = database.datiAnagrafici.dataNascita;
-    document.getElementById("luogoNascita").value = database.datiAnagrafici.luogoNascita;
+    document.getElementById("sessoBimbo").value = database.datiAnagrafici.sesso;
+    document.getElementById("comuneNascita").value = database.datiAnagrafici.comuneNascita;
     document.getElementById("codiceFiscale").value = database.datiAnagrafici.codiceFiscale;
 }
 
 function salvaDatiAnagrafici(){
     database.datiAnagrafici.nome = document.getElementById("nomeBimbo").value.trim();
+    database.datiAnagrafici.cognome = document.getElementById("cognomeBimbo").value.trim();
     database.datiAnagrafici.dataNascita = document.getElementById("dataNascita").value;
-    database.datiAnagrafici.luogoNascita = document.getElementById("luogoNascita").value.trim();
+    database.datiAnagrafici.sesso = document.getElementById("sessoBimbo").value;
+    database.datiAnagrafici.comuneNascita = document.getElementById("comuneNascita").value.trim();
     database.datiAnagrafici.codiceFiscale = document.getElementById("codiceFiscale").value.trim();
     salvaDB();
     calcolaEta();
@@ -203,7 +215,7 @@ function salvaDatiAnagrafici(){
 }
 
 function calcolaEta(){
-    const dataNascita = new Date(database.datiAnagrafici.dataNascita);
+    const dataNascita = new Date(database.datiAnagrafici.dataNascita + "T00:00:00");
     if(isNaN(dataNascita.getTime())){
         document.getElementById("etaCalcolata").innerText = "Inserisci data nascita";
         return;
@@ -215,6 +227,24 @@ function calcolaEta(){
     if(giorni < 0){mesi--; giorni += new Date(oggi.getFullYear(), oggi.getMonth(),0).getDate();}
     if(mesi < 0){anni--; mesi +=12;}
     document.getElementById("etaCalcolata").innerText = `${anni} anni, ${mesi} mesi, ${giorni} giorni`;
+}
+
+function calcolaCodiceFiscaleIndicativo(){
+    alert("⚠️ Ricorda: il risultato è solo indicativo!");
+    // algoritmo semplificato solo per esempio
+    let cf = "";
+    cf += document.getElementById("cognomeBimbo").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
+    cf += document.getElementById("nomeBimbo").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
+    const dn = new Date(document.getElementById("dataNascita").value);
+    if(!isNaN(dn.getTime())){
+        cf += String(dn.getFullYear()).substring(2);
+        cf += "ABCDEFGHIJKLMNOPQRSTUV".charAt(dn.getMonth());
+        let giorno = dn.getDate();
+        if(document.getElementById("sessoBimbo").value === "F") giorno +=40;
+        cf += String(giorno).padStart(2,"0");
+    }
+    cf += document.getElementById("comuneNascita").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
+    document.getElementById("codiceFiscale").value = cf;
 }
 
 function aggiungiMisurazione(){
@@ -267,25 +297,4 @@ function renderGrafici(){
 
     chartAltezza = new Chart(document.getElementById("chartAltezza"),{
         type:'line',
-        data:{
-            labels:etichette,
-            datasets:[{label:"Altezza (cm)",data:arrayAltezza,borderColor:"#2b7bc2",backgroundColor:"rgba(43,123,194,0.2)",fill:true,tension:0.3}]
-        },
-        options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:false}}}
-    });
-
-    chartPeso = new Chart(document.getElementById("chartPeso"),{
-        type:'line',
-        data:{
-            labels:etichette,
-            datasets:[{label:"Peso (kg)",data:arrayPeso,borderColor:"#27ae60",backgroundColor:"rgba(39,174,96,0.2)",fill:true,tension:0.3}]
-        },
-        options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:false}}}
-    });
-}
-
-function aggiungiEpisodio(){
-    const nuovoEpisodio = {
-        id: Date.now(),
-
-  
+    
