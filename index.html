@@ -96,6 +96,7 @@
         <textarea id="descrizioneEpisodio" placeholder="Descrizione, sintomi..."></textarea>
         <textarea id="farmacoSomministrato" placeholder="Farmaco, dosaggio e note"></textarea>
         <button onclick="aggiungiEpisodio()">➕ Aggiungi episodio</button>
+        <div id="listaEpisodi"></div>
     </div>
 
     <div class="card">
@@ -138,11 +139,6 @@
     </div>
 
     <div class="card">
-        <h2>📜 Elenco episodi (dal più recente)</h2>
-        <div id="listaEpisodi"></div>
-    </div>
-
-    <div class="card">
         <h2>💾 Backup & Ripristino</h2>
         <button onclick="esportaBackup()">📤 Esporta backup (.json)</button>
         <input type="file" id="fileImport" accept=".json" onchange="importaBackup(event)">
@@ -175,7 +171,6 @@ let chartAltezza, chartPeso;
 let dataGiornoSelezionato = null;
 let dataCalendario = new Date();
 
-// Mappa codici catastali principali
 const codiciComuni = {
     "BOLOGNA":"A944",
     "PRATO":"G999",
@@ -322,5 +317,265 @@ function cancellaMisurazione(id){
 
 function renderMisurazioni(){
     const container = document.getElementById("elencoMisurazioni");
-    database.misurazioni.sort((a,b)=> new Date(b.dataMisura) - new
-        
+    database.misurazioni.sort((a,b)=> new Date(b.dataMisura) - new Date(a.dataMisura));
+    let html = `<h4>Elenco misurazioni</h4>`;
+    database.misurazioni.forEach(m=>{
+        html += `<div class="episodio">Data: ${m.dataMisura}, Altezza: ${m.altezza ?? "-"} cm, Peso: ${m.peso ?? "-"} kg <button class="btnred" onclick="cancellaMisurazione(${m.id})">Elimina</button></div>`;
+    });
+    container.innerHTML = html;
+}
+    function renderGrafici(){
+    const ctxA = document.getElementById("chartAltezza").getContext("2d");
+    const ctxP = document.getElementById("chartPeso").getContext("2d");
+    const datiOrdinati = [...database.misurazioni].sort((a,b)=> new Date(a.dataMisura) - new Date(b.dataMisura));
+    const etichette = datiOrdinati.map(x=>x.dataMisura);
+    const datiAltezza = datiOrdinati.map(x=>x.altezza);
+    const datiPeso = datiOrdinati.map(x=>x.peso);
+
+    if(chartAltezza) chartAltezza.destroy();
+    chartAltezza = new Chart(ctxA,{
+        type:'line',
+        data:{labels:etichette,datasets:[{label:"Altezza cm",data:datiAltezza,borderColor:"#47a9f1",fill:false}]}
+    });
+
+    if(chartPeso) chartPeso.destroy();
+    chartPeso = new Chart(ctxP,{
+        type:'line',
+        data:{labels:etichette,datasets:[{label:"Peso kg",data:datiPeso,borderColor:"#27ae60",fill:false}]}
+    });
+}
+
+function aggiungiEpisodio(){
+    const nuovoEpisodio = {
+        id: Date.now(),
+        data: document.getElementById("dataEpisodio").value,
+        ora: document.getElementById("oraEpisodio").value,
+        descrizione: document.getElementById("descrizioneEpisodio").value.trim(),
+        farmaco: document.getElementById("farmacoSomministrato").value.trim()
+    };
+    if(!nuovoEpisodio.data || !nuovoEpisodio.descrizione){
+        alert("Inserisci data e descrizione episodio!");
+        return;
+    }
+    database.episodi.push(nuovoEpisodio);
+    salvaDB();
+    renderEpisodi();
+    renderCalendario();
+    document.getElementById("dataEpisodio").value = "";
+    document.getElementById("oraEpisodio").value = "";
+    document.getElementById("descrizioneEpisodio").value = "";
+    document.getElementById("farmacoSomministrato").value = "";
+    alert("✅ Episodio salvato!");
+}
+
+function cancellaEpisodio(id){
+    if(confirm("Vuoi eliminare questo episodio?")){
+        database.episodi = database.episodi.filter(e=>e.id !== id);
+        salvaDB();
+        renderEpisodi();
+        renderCalendario();
+    }
+}
+
+function renderEpisodi(){
+    const container = document.getElementById("listaEpisodi");
+    database.episodi.sort((a,b)=> new Date(b.data) - new Date(a.data));
+    let html = `<h4>Elenco episodi</h4>`;
+    database.episodi.forEach(e=>{
+        html += `<div class="episodio">Data: ${e.data} ${e.ora ?? ""}<br>${e.descrizione}<br>Farmaco: ${e.farmaco ?? "-"} <button class="btnred" onclick="cancellaEpisodio(${e.id})">Elimina</button></div>`;
+    });
+    container.innerHTML = html;
+}
+
+function aggiungiPromemoria(){
+    const nuovoPromemoria = {
+        id: Date.now(),
+        data: document.getElementById("dataPromemoria").value,
+        ora: document.getElementById("oraPromemoria").value,
+        tipo: document.getElementById("tipoPromemoria").value,
+        note: document.getElementById("notePromemoria").value.trim()
+    };
+    if(!nuovoPromemoria.data || !nuovoPromemoria.note){
+        alert("Inserisci data e note promemoria!");
+        return;
+    }
+    database.promemoria.push(nuovoPromemoria);
+    salvaDB();
+    renderPromemoria();
+    renderCalendario();
+    controllaScadenzeProssime();
+    document.getElementById("dataPromemoria").value = "";
+    document.getElementById("oraPromemoria").value = "";
+    document.getElementById("notePromemoria").value = "";
+    alert("✅ Promemoria salvato!");
+}
+
+function cancellaPromemoria(id){
+    if(confirm("Vuoi eliminare questo promemoria?")){
+        database.promemoria = database.promemoria.filter(p=>p.id !== id);
+        salvaDB();
+        renderPromemoria();
+        renderCalendario();
+        controllaScadenzeProssime();
+    }
+}
+
+function renderPromemoria(){
+    const container = document.getElementById("elencoPromemoria");
+    database.promemoria.sort((a,b)=> new Date(a.data) - new Date(b.data));
+    let html = `<h4>Elenco promemoria</h4>`;
+    database.promemoria.forEach(p=>{
+        html += `<div class="promemoria">Data: ${p.data} ${p.ora ?? ""}, Tipo: ${p.tipo}<br>Note: ${p.note} <button class="btnred" onclick="cancellaPromemoria(${p.id})">Elimina</button></div>`;
+    });
+    container.innerHTML = html;
+}
+
+function aggiungiVaccinoEffettuato(){
+    const nuovoVaccino = {
+        id: Date.now(),
+        data: document.getElementById("dataVaccinoFatto").value,
+        nome: document.getElementById("nomeVaccinoFatto").value.trim(),
+        reazione: document.getElementById("noteReazioneVaccino").value.trim()
+    };
+    if(!nuovoVaccino.data || !nuovoVaccino.nome){
+        alert("Inserisci data e nome vaccino!");
+        return;
+    }
+    database.vacciniEffettuati.push(nuovoVaccino);
+    salvaDB();
+    renderVacciniEffettuati();
+    document.getElementById("dataVaccinoFatto").value = "";
+    document.getElementById("nomeVaccinoFatto").value = "";
+    document.getElementById("noteReazioneVaccino").value = "";
+    alert("✅ Vaccino salvato!");
+}
+
+function cancellaVaccino(id){
+    if(confirm("Vuoi eliminare questo vaccino?")){
+        database.vacciniEffettuati = database.vacciniEffettuati.filter(v=>v.id !== id);
+        salvaDB();
+        renderVacciniEffettuati();
+    }
+}
+
+function renderVacciniEffettuati(){
+    const container = document.getElementById("elencoVacciniEffettuati");
+    database.vacciniEffettuati.sort((a,b)=> new Date(b.data) - new Date(a.data));
+    let html = `<h4>Storico vaccini</h4>`;
+    database.vacciniEffettuati.forEach(v=>{
+        html += `<div class="vaccinoEffettuato">Data: ${v.data}, Vaccino: ${v.nome}<br>Reazioni: ${v.reazione ?? "-"} <button class="btnred" onclick="cancellaVaccino(${v.id})">Elimina</button></div>`;
+    });
+    container.innerHTML = html;
+}
+
+function mesePrecedente(){
+    dataCalendario.setMonth(dataCalendario.getMonth()-1);
+    renderCalendario();
+}
+
+function meseSuccessivo(){
+    dataCalendario.setMonth(dataCalendario.getMonth()+1);
+    renderCalendario();
+}
+
+function renderCalendario(){
+    const anno = dataCalendario.getFullYear();
+    const mese = dataCalendario.getMonth();
+    document.getElementById("meseAnno").innerText = `${anno} / ${mese+1}`;
+    const primoGiorno = new Date(anno,mese,1);
+    const ultimoGiorno = new Date(anno,mese+1,0);
+    const contenitore = document.getElementById("calendarioContainer");
+    contenitore.innerHTML = "";
+    const giornoSettimanaInizio = primoGiorno.getDay();
+    for(let i=0;i<giornoSettimanaInizio;i++){
+        const divVuoto = document.createElement("div");
+        divVuoto.className = "giorno vuoto";
+        contenitore.appendChild(divVuoto);
+    }
+    for(let g=1;g<=ultimoGiorno.getDate();g++){
+        const dataStringa = `${anno}-${String(mese+1).padStart(2,"0")}-${String(g).padStart(2,"0")}`;
+        const haEpisodio = database.episodi.some(e=>e.data === dataStringa);
+        const haPromemoria = database.promemoria.some(p=>p.data === dataStringa);
+        let classeGiorno = "giorno";
+        if(haEpisodio && haPromemoria) classeGiorno += " entrambe";
+        else if(haEpisodio) classeGiorno += " episodio";
+        else if(haPromemoria) classeGiorno += " appuntamento";
+        const divGiorno = document.createElement("div");
+        divGiorno.className = classeGiorno;
+        divGiorno.innerText = g;
+        divGiorno.onclick = ()=>{
+            mostraDatiGiorno(dataStringa);
+        };
+        contenitore.appendChild(divGiorno);
+    }
+}
+
+function mostraDatiGiorno(dataStr){
+    dataGiornoSelezionato = dataStr;
+    const pannello = document.getElementById("panelGiornoSelezionato");
+    document.getElementById("dataSelezionataTesto").innerText = dataStr;
+    const episodiGiorno = database.episodi.filter(e=>e.data === dataStr);
+    const promemoriaGiorno = database.promemoria.filter(p=>p.data === dataStr);
+    let htmlPannello = "";
+    episodiGiorno.forEach(e=> htmlPannello += `<p>Episodio: ${e.descrizione}</p>`);
+    promemoriaGiorno.forEach(p=> htmlPannello += `<p>Promemoria: ${p.note}</p>`);
+    document.getElementById("contenutoPanel").innerHTML = htmlPannello;
+    pannello.style.display = "block";
+}
+
+function chiudiPanel(){
+    document.getElementById("panelGiornoSelezionato").style.display = "none";
+}
+
+function controllaScadenzeProssime(){
+    const oggi = new Date();
+    const dataLimite = new Date();
+    dataLimite.setDate(oggi.getDate()+14);
+    const daAvvisare = database.promemoria.filter(p=>{
+        const dataP = new Date(p.data);
+        return dataP >= oggi && dataP <= dataLimite;
+    });
+    if(daAvvisare.length > 0){
+        let testoAvviso = "<ul>";
+        daAvvisare.forEach(p=> testoAvviso += `<li>${p.data} - ${p.note}</li>`);
+        testoAvviso += "</ul>";
+        document.getElementById("contenutoPopupAvviso").innerHTML = testoAvviso;
+        document.getElementById("popupAvvisoScadenze").style.display = "flex";
+    }
+}
+
+function chiudiPopupAvviso(){
+    document.getElementById("popupAvvisoScadenze").style.display = "none";
+}
+
+function esportaBackup(){
+    const blob = new Blob([JSON.stringify(database,null,2)],{type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "backup_crescita_bimbi.json";
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function importaBackup(event){
+    const file = event.target.files[0];
+    if(!file) return;
+    const lettore = new FileReader();
+    lettore.onload = function(e){
+        try{
+            database = JSON.parse(e.target.result);
+            salvaDB();
+            caricaDaLocalStorage();
+            alert("✅ Backup caricato correttamente!");
+        }catch(err){
+            alert("❌ File backup non valido!");
+        }
+    };
+    lettore.readAsText(file);
+}
+
+window.onload = caricaDaLocalStorage;
+</script>
+</body>
+</html>
