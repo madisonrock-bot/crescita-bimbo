@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/png" href="kodomo-growth-512.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CrescitaBimbo v5</title>
+    <title>🍼 Crescita Bimbi</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#47a9f1">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
@@ -30,7 +30,7 @@
         .giorno.appuntamento{background:#90EE90;font-weight:bold;}
         .giorno.entrambe{background:#ff85a2;font-weight:bold;}
         .giorno.selezionato{background:#ff9800 !important;color:white;}
-        .età{font-size:18px;font-weight:bold;color:#1f64a3;}
+        .eta{font-size:18px;font-weight:bold;color:#1f64a3;}
         .chartWrap{width:100%;height:320px;padding:10px;}
         .panelBottom{position:fixed;left:0;right:0;bottom:0;background:white;max-height:240px;overflow-y:auto;padding:14px;border-top:solid 3px #47a9f1;box-shadow:0 -3px 12px #00000022;display:none;z-index:99;}
         .navCalendario{display:flex;justify-content:space-between;align-items:center;margin:8px 0;}
@@ -53,7 +53,7 @@
         </div>
     </div>
 
-    <h1>👶 CrescitaBimbo v5</h1>
+    <h1>🍼 Crescita Bimbi</h1>
     <div class="alertScadenza">⚠️ Solo diario personale! Il codice fiscale calcolato è solo indicativo, NON sostituisce il documento ufficiale dell'Agenzia delle Entrate!</div>
     <div id="quadranteAlertScadenze"></div>
 
@@ -69,7 +69,7 @@
         <input type="text" id="comuneNascita" placeholder="Comune di nascita">
         <button onclick="calcolaCodiceFiscaleIndicativo()">🧮 Calcola CF indicativo</button>
         <input type="text" id="codiceFiscale" placeholder="Codice fiscale">
-        <div class="età">Età: <span id="etaCalcolata">-</span></div>
+        <div class="eta">Età: <span id="etaCalcolata">-</span></div>
         <button onclick="salvaDatiAnagrafici()">💾 Salva dati anagrafici</button>
     </div>
 
@@ -175,6 +175,67 @@ let chartAltezza, chartPeso;
 let dataGiornoSelezionato = null;
 let dataCalendario = new Date();
 
+// Mappa codici catastali principali
+const codiciComuni = {
+    "BOLOGNA":"A944",
+    "PRATO":"G999",
+    "ROMA":"H501",
+    "MILANO":"F205",
+    "FIRENZE":"D612",
+    "NAPOLI":"F839",
+    "TORINO":"L219",
+    "PALERMO":"G273",
+    "GENOVA":"D969",
+    "BARI":"A662"
+};
+
+function calcolaStringaNome(nome){
+    nome = nome.toUpperCase().replace(/[^A-Z]/g,"");
+    const vocali = nome.replace(/[BCDFGHJKLMNPQRSTVWXYZ]/g,"");
+    const consonanti = nome.replace(/[AEIOU]/g,"");
+    let res = consonanti;
+    if(res.length >=3) return res.substring(0,3);
+    res += vocali;
+    if(res.length >=3) return res.substring(0,3);
+    while(res.length <3) res += "X";
+    return res.substring(0,3);
+}
+
+function calcolaCarattereControllo(cfParziale){
+    const pari = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const dispari = [1,0,5,7,9,13,15,17,19,21,2,4,18,20,11,3,6,8,12,14,16,10,22,25,24,23,1,0,5,7,9,13,15,17,19,21,2,4,18,20,11,3,6,8,12,14,16,10,22,25,24,23];
+    let somma = 0;
+    for(let i=0; i<cfParziale.length; i++){
+        const c = cfParziale[i];
+        const idx = pari.indexOf(c);
+        if(i%2 ===0) somma += dispari[idx];
+        else somma += idx;
+    }
+    return pari[somma % 26];
+}
+
+function calcolaCodiceFiscaleIndicativo(){
+    alert("⚠️ Ricorda: il risultato è SOLO indicativo!");
+    const nome = document.getElementById("nomeBimbo").value.trim();
+    const cognome = document.getElementById("cognomeBimbo").value.trim();
+    const dataNascitaVal = document.getElementById("dataNascita").value;
+    const sesso = document.getElementById("sessoBimbo").value;
+    const comune = document.getElementById("comuneNascita").value.trim().toUpperCase();
+
+    if(!nome || !cognome || !dataNascitaVal || !comune){
+        alert("Compila tutti i campi anagrafici!");
+        return;
+    }
+    const dn = new Date(dataNascitaVal + "T00:00:00");
+    const mesi = "ABCDEFGHIJKLMNOPQRSTUV";
+    let giorno = dn.getDate();
+    if(sesso === "F") giorno +=40;
+    let codiceComuneScelto = codiciComuni[comune] ?? "XXX";
+    const cfParziale = calcolaStringaNome(cognome) + calcolaStringaNome(nome) + String(dn.getFullYear()).substring(2) + mesi[dn.getMonth()] + String(giorno).padStart(2,"0") + codiceComuneScelto;
+    const cfFinale = cfParziale + calcolaCarattereControllo(cfParziale);
+    document.getElementById("codiceFiscale").value = cfFinale;
+}
+
 function caricaDaLocalStorage(){
     const salvataggio = localStorage.getItem("crescitaBimboDB");
     if(salvataggio) database = JSON.parse(salvataggio);
@@ -229,24 +290,6 @@ function calcolaEta(){
     document.getElementById("etaCalcolata").innerText = `${anni} anni, ${mesi} mesi, ${giorni} giorni`;
 }
 
-function calcolaCodiceFiscaleIndicativo(){
-    alert("⚠️ Ricorda: il risultato è solo indicativo!");
-    // algoritmo semplificato solo per esempio
-    let cf = "";
-    cf += document.getElementById("cognomeBimbo").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
-    cf += document.getElementById("nomeBimbo").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
-    const dn = new Date(document.getElementById("dataNascita").value);
-    if(!isNaN(dn.getTime())){
-        cf += String(dn.getFullYear()).substring(2);
-        cf += "ABCDEFGHIJKLMNOPQRSTUV".charAt(dn.getMonth());
-        let giorno = dn.getDate();
-        if(document.getElementById("sessoBimbo").value === "F") giorno +=40;
-        cf += String(giorno).padStart(2,"0");
-    }
-    cf += document.getElementById("comuneNascita").value.toUpperCase().replace(/[^A-Z]/g,"").substring(0,3);
-    document.getElementById("codiceFiscale").value = cf;
-}
-
 function aggiungiMisurazione(){
     const nuovaMisura = {
         id: Date.now(),
@@ -279,22 +322,5 @@ function cancellaMisurazione(id){
 
 function renderMisurazioni(){
     const container = document.getElementById("elencoMisurazioni");
-    database.misurazioni.sort((a,b)=> new Date(b.dataMisura) - new Date(a.dataMisura));
-    container.innerHTML = "<h4>Ultima misurazione: " + (database.misurazioni[0] ? `Altezza: ${database.misurazioni[0].altezza || "-"} cm | Peso: ${database.misurazioni[0].peso || "-"} kg` : "Nessuna misurazione") + "</h4>";
-    database.misurazioni.forEach(m=>{
-        container.innerHTML += `<div style="padding:8px;border-bottom:1px solid #eee;">📅 ${m.dataMisura} | 📏 ${m.altezza || "-"} cm | ⚖️ ${m.peso || "-"} kg <button class="btnred" style="padding:5px 8px;font-size:12px;" onclick="cancellaMisurazione(${m.id})">X</button></div>`;
-    })
-}
-
-function renderGrafici(){
-    const datiOrdinati = [...database.misurazioni].sort((a,b)=> new Date(a.dataMisura) - new Date(b.dataMisura));
-    const etichette = datiOrdinati.map(item=>item.dataMisura);
-    const arrayAltezza = datiOrdinati.map(item=>item.altezza);
-    const arrayPeso = datiOrdinati.map(item=>item.peso);
-
-    if(chartAltezza) chartAltezza.destroy();
-    if(chartPeso) chartPeso.destroy();
-
-    chartAltezza = new Chart(document.getElementById("chartAltezza"),{
-        type:'line',
-    
+    database.misurazioni.sort((a,b)=> new Date(b.dataMisura) - new
+        
