@@ -1,0 +1,16 @@
+{
+  "name": "Crescita Bimbi",
+  "short_name": "CrescitaBimbi",
+  "description": "Diario personale PWA per crescita, salute, vaccini e appuntamenti pediatrici",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#47a9f1",
+  "icons": [
+    {
+      "src": "kodomo-growth-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
